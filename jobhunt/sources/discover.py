@@ -229,9 +229,13 @@ def main() -> None:
     if src.get("yc_jobs"):
         counts["yc"] = yc_jobs(c, cfg.get("yc_jobs", {}).get("paths", []))
 
+    # Location is part of the key: boards often post one "Software Engineer" per office, each with its own
+    # URL, and keying on (company, title) alone kept only the first one (often a US office that rank.py
+    # then marks ineligible) and dropped the India/remote listing of the same role. The URL check still
+    # catches true duplicates of one listing.
     seen, out = set(), []
     for j in c.jobs:
-        k = (j["company"].lower(), j["title"].lower())
+        k = (j["company"].lower(), j["title"].lower(), (j.get("location") or "").strip().lower())
         ku = j["url"].split("?")[0]
         if k in seen or (ku and ku in seen):
             continue
