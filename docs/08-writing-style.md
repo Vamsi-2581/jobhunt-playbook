@@ -46,3 +46,5 @@ Recruiters and founders now skim for signs that a message was generated. These r
 3. Is every claim in the factsheet?
 4. Could this sentence appear in anyone's email? Make it specific or cut it.
 5. Is there exactly one question for them to answer?
+
+`python3 jobhunt/lint_writing.py draft.txt --kind email` runs checks 1 and 5 and the word lists above. It cannot judge 2 to 4, that part is still you.

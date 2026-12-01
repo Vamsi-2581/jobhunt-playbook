@@ -49,7 +49,7 @@ If `profile/factsheet.md`, `profile/profile.json` or the trackers do not exist, 
 
 ### W0. Start of every session
 1. Read section 1 files. Note today's date.
-2. Check `tracker/` for anything with `next_followup` on or before today, and for replies the user mentions. Those come first.
+2. Run `python3 tracker/due.py --seed`. It fills any missing follow-up dates and lists every open row due today or earlier (and the ones to mark `cold`). Those come first, along with any replies the user mentions.
 3. Tell the user in 3 to 5 lines what is due and what you plan to do. Then do it.
 
 ### W1. Find leads (details: `docs/03-lead-sourcing.md`)
@@ -95,7 +95,8 @@ Append one row per submitted application to `tracker/applications.csv`: date, co
 2. Verify the address (rule 7). Record how in the log (`email_source`, `mx_checked`).
 3. Draft with `prompts/cold-outreach-drafter.md`: subject 5 to 9 words, body 60 to 90 words, hook about them, 1 to 2 lines of proof from the factsheet, one yes or no CTA, a short true P.S.
 4. Pair with a LinkedIn connection note under 300 characters.
-5. Put drafts in front of the user (Gmail drafts if a Gmail MCP is connected, else a markdown file in `outreach/`). The user attaches the resume and sends. Max 15 to 20 a day.
+5. Lint every draft: `python3 jobhunt/lint_writing.py <draft.txt> --kind email` (or `--kind dm` for the note). Fix what it flags.
+6. Put drafts in front of the user (Gmail drafts if a Gmail MCP is connected, else a markdown file in `outreach/`). The user attaches the resume and sends. Max 15 to 20 a day.
 
 ### W8. Follow-ups and replies
 1. No reply after 5 days: one short in-thread follow-up (2 to 4 lines, new value such as a take-home offer or a relevant link). Never "just checking in".

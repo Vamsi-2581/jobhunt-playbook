@@ -43,6 +43,8 @@ Each entry below is the idea, then how to adapt it to this repo. Some are alread
 - **+3 days** after a reply that went quiet.
 - **+1 day** after an interview, for the thank-you note.
 
+**Status: done.** `python3 tracker/due.py --seed` seeds the application and cold-email dates and lists what is due, including rows to mark `cold`. The +3 and +1 day cases are still set by hand.
+
 Each follow-up adds something new. Never "just checking in". After 2 follow-ups with no reply, set `outcome` to `cold` and stop. At session start the agent lists every row with `next_followup` on or before today.
 
 ## 6. Adversarial hiring-manager review for top roles

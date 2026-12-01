@@ -207,6 +207,27 @@ def yc_jobs(c: Collector, paths: list[str]) -> int:
     return n
 
 
+def dedupe(jobs: list[dict]) -> list[dict]:
+    """Drop repeats, keeping the first copy of each listing.
+
+    Location is part of the key: boards often post one "Software Engineer" per office, each with its own
+    URL, and keying on (company, title) alone kept only the first one (often a US office that rank.py
+    then marks ineligible) and dropped the India/remote listing of the same role (issue #1). The URL check
+    still catches true duplicates of one listing, including the same URL with a different query string.
+    """
+    seen, out = set(), []
+    for j in jobs:
+        k = (j["company"].lower(), j["title"].lower(), (j.get("location") or "").strip().lower())
+        ku = (j.get("url") or "").split("?")[0]
+        if k in seen or (ku and ku in seen):
+            continue
+        seen.add(k)
+        if ku:
+            seen.add(ku)
+        out.append(j)
+    return out
+
+
 def main() -> None:
     cfg = load_config()
     src = cfg["sources"]
@@ -229,21 +250,7 @@ def main() -> None:
     if src.get("yc_jobs"):
         counts["yc"] = yc_jobs(c, cfg.get("yc_jobs", {}).get("paths", []))
 
-    # Location is part of the key: boards often post one "Software Engineer" per office, each with its own
-    # URL, and keying on (company, title) alone kept only the first one (often a US office that rank.py
-    # then marks ineligible) and dropped the India/remote listing of the same role. The URL check still
-    # catches true duplicates of one listing.
-    seen, out = set(), []
-    for j in c.jobs:
-        k = (j["company"].lower(), j["title"].lower(), (j.get("location") or "").strip().lower())
-        ku = j["url"].split("?")[0]
-        if k in seen or (ku and ku in seen):
-            continue
-        seen.add(k)
-        if ku:
-            seen.add(ku)
-        out.append(j)
-
+    out = dedupe(c.jobs)
     path = data_dir() / "jobs_raw.json"
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
