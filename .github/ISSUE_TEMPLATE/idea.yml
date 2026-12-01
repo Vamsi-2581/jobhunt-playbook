@@ -1,0 +1,23 @@
+name: Idea or improvement
+description: A method, source or check that worked in your own job hunt
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What it does and which step of the daily loop it improves.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Did it work for you?
+      description: What happened when you tried it (replies, interviews, time saved). "Not tried yet" is fine too.
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Hard rules
+      options:
+        - label: It keeps the human submitting, sending and solving captchas, and does not scrape behind a login.
+          required: true

@@ -1,0 +1,21 @@
+name: Bug report
+description: A script, check or doc does the wrong thing
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen
+      description: Name the file and lines if you know them. A failing input or a test case is the most useful thing you can add.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: Commands and a minimal input. Use fictional data only, never a real person's resume or email.
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Python version, OS, agent (Claude Code, Codex, other)
