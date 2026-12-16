@@ -1,3 +1,16 @@
+#!/usr/bin/env python3
+"""Report reply and interview yield by channel and rank score band.
+
+Standard library only. Reads ``tracker/applications.csv`` and
+``tracker/outreach-log.csv`` (or CSVs in ``--dir``), shows raw counts under 5
+resolved rows and percentages at 5+, and counts rows without outcome/reply as
+pending.
+
+Usage:
+    python3 tracker/yield.py
+    python3 tracker/yield.py --dir examples/tracker
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -12,13 +25,23 @@ HERE = Path(__file__).resolve().parent
 
 SCORE_NOTE_RE = re.compile(r"(?:rank|score)\s*[:=]\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
 
-CHANNEL_ALIASES = {
+APP_SOURCE_ALIASES = {
     "referral": "referral",
     "ref": "referral",
     "referred": "referral",
     "warm intro": "referral",
     "warm_intro": "referral",
     "intro": "referral",
+    "post lead": "post lead",
+    "post_lead": "post lead",
+    "post": "post lead",
+    "job post": "post lead",
+    "job_post": "post lead",
+    "social": "post lead",
+}
+
+CHANNEL_ALIASES = {
+    **APP_SOURCE_ALIASES,
     "linkedin dm": "linkedin dm",
     "linkedin_dm": "linkedin dm",
     "linkedin": "linkedin dm",
@@ -30,12 +53,6 @@ CHANNEL_ALIASES = {
     "email": "cold email",
     "cold outreach": "cold email",
     "cold_outreach": "cold email",
-    "post lead": "post lead",
-    "post_lead": "post lead",
-    "post": "post lead",
-    "job post": "post lead",
-    "job_post": "post lead",
-    "social": "post lead",
     "ats form": "ats form",
     "ats_form": "ats form",
     "ats": "ats form",
@@ -78,16 +95,16 @@ class Tally:
     replied: int = 0
     interviewed: int = 0
 
-    def add_outcome(self, outcome: str) -> None:
+    def add_outcome(self, outcome: str, has_reply: bool = False) -> None:
         cleaned = outcome.strip().lower().replace("-", "_").replace(" ", "_")
-        if not cleaned:
+        if not cleaned and not has_reply:
             self.pending += 1
             return
         self.resolved += 1
-        if cleaned in INTERVIEW_OUTCOMES or "interview" in cleaned or "offer" in cleaned:
+        if cleaned in INTERVIEW_OUTCOMES:
             self.interviewed += 1
             self.replied += 1
-        elif cleaned in REPLY_OUTCOMES or "repli" in cleaned or "respon" in cleaned:
+        elif cleaned in REPLY_OUTCOMES or has_reply:
             self.replied += 1
 
 
@@ -97,7 +114,17 @@ def format_rate(count: int, total: int) -> str:
     return f"{count} of {total} ({round(100 * count / total)}%)"
 
 
-def normalize_channel(raw: str, default: str) -> str:
+def normalize_app_source(raw: str) -> str:
+    cleaned = " ".join(raw.strip().lower().split())
+    if not cleaned:
+        return "ats form"
+    if cleaned in APP_SOURCE_ALIASES:
+        return APP_SOURCE_ALIASES[cleaned]
+    underscored = cleaned.replace("-", " ").replace("_", " ")
+    return APP_SOURCE_ALIASES.get(underscored, "ats form")
+
+
+def normalize_channel(raw: str, default: str = "cold email") -> str:
     cleaned = " ".join(raw.strip().lower().split())
     if not cleaned:
         return default
@@ -141,24 +168,32 @@ def summarize_rows(
     by_channel: dict[str, Tally] = {}
     by_band: dict[str, Tally] = {}
 
-    def record(row: dict[str, str], default_channel: str) -> None:
-        raw_channel = row.get("channel") or row.get("source") or ""
-        channel = normalize_channel(raw_channel, default_channel)
+    def record(
+        row: dict[str, str],
+        channel: str,
+        has_reply: bool = False,
+    ) -> None:
         outcome = row.get("outcome") or ""
         if channel not in by_channel:
             by_channel[channel] = Tally()
-        by_channel[channel].add_outcome(outcome)
+        by_channel[channel].add_outcome(outcome, has_reply=has_reply)
 
         band = extract_score_band(row)
         if band is not None:
             if band not in by_band:
                 by_band[band] = Tally()
-            by_band[band].add_outcome(outcome)
+            by_band[band].add_outcome(outcome, has_reply=has_reply)
 
     for row in app_rows:
-        record(row, "ats form")
+        record(row, normalize_app_source(row.get("source") or ""))
+
     for row in outreach_rows:
-        record(row, "cold email")
+        has_reply = bool((row.get("reply") or "").strip())
+        record(
+            row,
+            normalize_channel(row.get("channel") or "", "cold email"),
+            has_reply=has_reply,
+        )
 
     return by_channel, by_band
 
@@ -195,13 +230,16 @@ def render_report(
 
 
 def _read_csv(path: Path) -> list[dict[str, str]]:
-    with path.open("r", encoding="utf-8", newline="") as fh:
-        return list(csv.DictReader(fh))
+    if not path.exists():
+        return []
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Report reply and interview yield by channel and rank score band."
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--dir",
@@ -223,8 +261,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    app_rows = _read_csv(apps_path) if apps_path.exists() else []
-    outreach_rows = _read_csv(outreach_path) if outreach_path.exists() else []
+    app_rows = _read_csv(apps_path)
+    outreach_rows = _read_csv(outreach_path)
 
     by_channel, by_band = summarize_rows(app_rows, outreach_rows)
     print(render_report(by_channel, by_band))
