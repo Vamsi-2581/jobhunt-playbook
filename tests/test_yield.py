@@ -77,6 +77,57 @@ def test_extract_score_band_from_notes_and_columns():
     assert mod.extract_score_band({"notes": "no score here"}) is None
 
 
+def test_negative_outcomes_not_counted_as_replies_or_interviews():
+    mod = load_yield_module()
+    outreach_rows = [
+        {"company": "one.example", "channel": "cold email", "outcome": "no response"},
+        {"company": "two.example", "channel": "cold email", "outcome": "no reply"},
+        {"company": "three.example", "channel": "cold email", "outcome": "no offer"},
+        {"company": "four.example", "channel": "cold email", "outcome": "no interview"},
+    ]
+    by_channel, _ = mod.summarize_rows([], outreach_rows)
+    tally = by_channel["cold email"]
+    assert tally.resolved == 4
+    assert tally.replied == 0
+    assert tally.interviewed == 0
+    assert tally.pending == 0
+
+
+def test_outreach_reply_column_counts_as_replied():
+    mod = load_yield_module()
+    outreach_rows = [
+        {"company": "one.example", "channel": "linkedin dm", "reply": "yes", "outcome": ""},
+        {"company": "two.example", "channel": "linkedin dm", "reply": "2026-04-01", "outcome": "no offer"},
+        {"company": "three.example", "channel": "linkedin dm", "reply": "scheduled", "outcome": "interview"},
+    ]
+    by_channel, _ = mod.summarize_rows([], outreach_rows)
+    tally = by_channel["linkedin dm"]
+    assert tally.pending == 0
+    assert tally.resolved == 3
+    assert tally.replied == 3
+    assert tally.interviewed == 1
+
+
+def test_application_sources_map_non_referral_and_post_lead_to_ats_form():
+    mod = load_yield_module()
+    app_rows = [
+        {"company": "one.example", "source": "greenhouse", "outcome": "rejected"},
+        {"company": "two.example", "source": "hn", "outcome": "no response"},
+        {"company": "three.example", "source": "linkedin", "outcome": "interview"},
+        {"company": "four.example", "source": "referral", "outcome": "interview"},
+        {"company": "five.example", "source": "post lead", "outcome": "replied"},
+    ]
+    outreach_rows = [
+        {"company": "six.example", "channel": "linkedin", "reply": "", "outcome": "replied"},
+    ]
+    by_channel, _ = mod.summarize_rows(app_rows, outreach_rows)
+    assert set(by_channel) == {"ats form", "referral", "post lead", "linkedin dm"}
+    assert by_channel["ats form"].resolved == 3
+    assert by_channel["ats form"].interviewed == 1
+    assert by_channel["ats form"].replied == 1
+    assert by_channel["linkedin dm"].resolved == 1
+
+
 def test_main_with_csvs_and_missing_dir(tmp_path: Path, capsys):
     mod = load_yield_module()
 
@@ -111,13 +162,14 @@ def test_main_with_csvs_and_missing_dir(tmp_path: Path, capsys):
     outreach_csv = tmp_path / "outreach-log.csv"
     with outreach_csv.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(
-            fh, fieldnames=["company", "channel", "outcome", "notes"]
+            fh, fieldnames=["company", "channel", "reply", "outcome", "notes"]
         )
         writer.writeheader()
         writer.writerow(
             {
                 "company": "east.example",
                 "channel": "linkedin dm",
+                "reply": "",
                 "outcome": "replied",
                 "notes": "",
             }
